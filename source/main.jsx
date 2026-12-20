@@ -36,6 +36,9 @@ function Wave(){
   </svg>
 }
 function App(){
+  React.useLayoutEffect(()=>{
+    if (location.hash === "#lab") document.getElementById("lab")?.scrollIntoView({behavior:"instant"})
+  },[])
   return <>
     <div id="home"><Header/>
       <div className="intro">
@@ -64,3 +67,4 @@ function App(){
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)
+
