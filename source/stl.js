@@ -1,43 +1,23 @@
 import poly2tri from 'poly2tri'
-import glyphs from './outlines.json' with { type: 'json' }
+import {defaults, dimensions, radius, relief, lettering} from './layout.js'
 import licences from './licences.json' with { type: 'json' }
 export {licences}
 
-// Outlines use the same Manrope Bold as the preview, with 2000 units per em.
-function lettering(text) {
-  let x=0
-  const parts=[]
-  for (const ch of text.trim().normalize('NFC')) {
-    const glyph=glyphs[ch]
-    if (!glyph) throw new RangeError('Replace “'+ch+'” to print. STL supports Latin letters, numbers and common punctuation.')
-    const [advance,polygons]=glyph
-    const xs=polygons.flat(2).map(p=>p[0])
-    // Keep overhanging glyphs separate, even for unusual pairs.
-    x+=Math.max(0,-Math.min(...xs))
-    for(const poly of polygons)
-      parts.push(poly.map(ring=>ring.map(([u,v])=>[u+x,v])))
-    x+=Math.max(advance, ...xs)+90
+export function makeSTL(text, size=defaults) {
+  for (const [key,[min,max]] of Object.entries(dimensions)){
+    if(!Number.isFinite(size[key]) || size[key]<min || size[key]>max)
+      throw new RangeError('Invalid '+key+' in millimetres.')
   }
-  if(!parts.length) throw new RangeError('Enter lettering to download your nameplate.')
-  const points=parts.flat(2)
-  const bounds=i=>{
-    const coords=points.map(p=>p[i])
-    const a=Math.min(...coords), b=Math.max(...coords)
-    return [(a+b)/2,b-a]
-  }
-  const [cx,w]=bounds(0), [cy,h]=bounds(1)
-  const scale=Math.min(15.12/2000,105.6/w,22/h)
-  return parts.map(poly=>poly.map(ring=>ring.map(([u,v])=>[(u-cx)*scale,(v-cy)*scale])))
-}
-
-export function makeSTL(text) {
-  const parts=lettering(text)
+  const {width,height,thickness}=size
+  const top=thickness+relief
+  const parts=lettering(text,size).flat()
   const outline=[]
   for(let i=0;i<4;i++){
-    const cx=i===0||i===3?56:-56, cy=i<2?13.5:-13.5
+    const cx=(width/2-radius)*(i===0||i===3?1:-1)
+    const cy=(height/2-radius)*(i<2?1:-1)
     for(let j=0;j<=12;j++){
       const angle=(i+j/12)*Math.PI/2
-      outline.push([cx+4*Math.cos(angle),cy+4*Math.sin(angle)])
+      outline.push([cx+radius*Math.cos(angle),cy+radius*Math.sin(angle)])
     }
   }
   const faces=[]
@@ -59,7 +39,7 @@ export function makeSTL(text) {
   }
   // The plate's upper skin and letter walls share edges. No internal caps.
   cap(outline,[],0,true)
-  sides(outline,0,4)
+  sides(outline,0,thickness)
   // A glyph can have islands within a counter, as in the copyright symbol.
   const surfaces=new Map([[outline,[]]])
   for(const [, ...holes] of parts) for(const hole of holes) surfaces.set(hole,[])
@@ -77,12 +57,12 @@ export function makeSTL(text) {
     }
     surfaces.get(parent).push(outer)
   }
-  for(const [surface,cutouts] of surfaces) cap(surface,cutouts,4)
+  for(const [surface,cutouts] of surfaces) cap(surface,cutouts,thickness)
   for(const [outer,...holes] of parts){
-    cap(outer,holes,5.5)
-    sides(outer,4,5.5)
+    cap(outer,holes,top)
+    sides(outer,thickness,top)
     for(const hole of holes){
-      sides(hole,4,5.5)
+      sides(hole,thickness,top)
 
     }
   }
