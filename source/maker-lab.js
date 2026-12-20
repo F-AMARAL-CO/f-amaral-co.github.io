@@ -1,4 +1,3 @@
-// Self-contained so the Vite source and the Pages build use the same viewer.
 class Nameplate extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return
@@ -30,7 +29,7 @@ button:hover{color:white;filter:brightness(1.2)}
 .on .text{color:color-mix(in srgb,var(--glow) 65%,white);text-shadow:0 1px 1px var(--glow),0 0 .2em var(--glow),0 0 .65em var(--glow)}
 .on .start{animation:ignite .32s backwards}
 @keyframes ignite{from{color:#9da4bc;text-shadow:0 2px 3px #000}55%{color:white;text-shadow:0 0 .4em var(--glow)}}
-.controls{display:grid;align-content:center;gap:24px;padding:32px;border-left:1px solid #ffffff18}
+.controls{min-width:0;display:grid;align-content:center;gap:24px;padding:32px;border-left:1px solid #ffffff18}
 .row,.palette,.power{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .row{font-size:14px;font-weight:600;margin-bottom:12px}
 output{font:12px monospace;color:#b6bbce}
@@ -41,6 +40,12 @@ input[type=text]{width:100%;padding:15px 12px;background:#080c17;border:1px soli
 .custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .power{justify-content:center;gap:10px;padding:15px;background:#7543dc;border-radius:30px;font-weight:600}
 .power[aria-pressed=true]{background:#24293d}
+.export{width:100%;background:#8654ef linear-gradient(110deg,#7133e2,#8649f3);font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;padding:15px;border-radius:30px}
+.export:disabled{opacity:.6;cursor:wait}
+.print{margin-top:-12px}
+.note{font-size:12px;line-height:1.5;color:#bcc1d6;text-align:center;margin:12px 0 0}
+.status{font-size:13px;color:#e0d1ff;text-align:center;line-height:1.5;overflow-wrap:anywhere}
+.status:not(:empty){margin-top:10px}
 .dot{width:9px;height:9px;border-radius:50%;background:#bbb}
 .on .dot{background:var(--glow);box-shadow:0 0 12px var(--glow)}
 @media(max-width:860px){.lab{grid-template-columns:100%}.stage{min-height:clamp(258px,62vw,390px)}.controls{border:0;border-top:1px solid #ffffff18;padding:24px;gap:21px}.palette{max-width:355px}.hint{font-size:12px}.plate{width:min(79cqw,480px)}}
@@ -61,6 +66,11 @@ input[type=text]{width:100%;padding:15px 12px;background:#080c17;border:1px soli
     <div><div class="row">Light colour <output id="hex"></output></div>
     <div class="palette"><label class="custom"><input type="color" aria-label="Custom light colour"></label></div></div>
     <button class="power"><span class="dot"></span><span></span></button>
+    <div class="print">
+      <button class="export" aria-describedby="spec"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download STL</button>
+      <p class="note" id="spec">120 × 35 × 4 mm · 1.5 mm raised text<br>STL excludes colour and lighting.</p>
+      <div class="status" role="status"></div>
+    </div>
   </div>
 </div>`
     const $ = selector => root.querySelector(selector)
@@ -126,7 +136,36 @@ input[type=text]{width:100%;padding:15px 12px;background:#080c17;border:1px soli
       $('.custom').before(button)
     }
     picker.oninput = ()=>colour(picker.value)
-    letters.oninput = ()=>write(false)
+    const download = $('.export'), status = $('.status')
+    letters.oninput = ()=>{status.textContent='';write(false)}
+    download.onclick = async ()=>{
+      const text = letters.value.trim()
+      if (!text) {
+        status.textContent='Enter lettering to download your nameplate.'
+        letters.focus()
+        return
+      }
+      download.disabled=true
+      status.textContent='Preparing your STL…'
+      try {
+        const {makeSTL} = await import('./stl.js')
+        if (text !== letters.value.trim()) return
+        const file = new Blob([makeSTL(text)], {type:'model/stl'})
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'nameplate-'+(text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'custom')+'.stl'
+        root.append(link)
+        link.click()
+        link.remove()
+        setTimeout(()=>URL.revokeObjectURL(url),60000)
+        status.textContent='STL ready. Import in millimetres and print flat, lettering up.'
+      } catch(error) {
+        status.textContent=error instanceof RangeError ? error.message : 'Could not build this STL. Try simpler lettering or reload the page.'
+      } finally {
+        download.disabled=false
+      }
+    }
     power.onclick = ()=>setPower(!on)
     let pitch, yaw, gesture, moved
     function rotate(x=37,y=-13) {

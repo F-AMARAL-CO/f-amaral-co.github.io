@@ -1,3 +1,4 @@
+import './maker-lab.js'
 import React, {useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowUpRight, ArrowRight, ArrowUp, ArrowDown, Menu, X, CodeXml, Layers, Box, Plus} from 'lucide-react'
