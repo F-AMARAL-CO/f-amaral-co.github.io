@@ -21,7 +21,7 @@ function Header(){
   const [open,setOpen]=useState(false)
   return <header onKeyDown={e=>e.key==='Escape' && setOpen(false)} onClick={e=>e.target.closest('a') && setOpen(false)}>
     <Brand/>
-    <nav id="navigation" className={open?'open':''}>{['Services','Approach','About'].map(label=><a key={label} href={'#'+label.toLowerCase()}>{label}</a>)}</nav>
+    <nav id="navigation" className={open?'open':''}>{['Services','Lab','Approach','About'].map(label=><a key={label} href={'#'+label.toLowerCase()}>{label}</a>)}</nav>
     <a className="talk" href="#contact">Let’s talk <ArrowUpRight size={17}/></a>
     <button aria-label="Toggle menu" aria-controls="navigation" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
   </header>
@@ -51,6 +51,7 @@ function App(){
       <section id="services"><small>Services</small><h2>What we do</h2>
         <div className="grid">{services.map(([Icon,title,description])=><article key={title}><Icon size={34} strokeWidth={1.5}/><h3>{title}</h3><p>{description}</p></article>)}</div>
       </section>
+      <section id="lab"><small>Maker Lab</small><h2>Cyber nameplate</h2><fa-nameplate></fa-nameplate></section>
       <section id="approach" className="split"><div><small>Approach</small><h2>How we work</h2></div>
         <div>{steps.map(([title,desc],i)=><details key={title} open={i===0}><summary><span>0{i+1}</span>{title}<Plus/></summary><p>{desc}</p></details>)}</div>
       </section>
